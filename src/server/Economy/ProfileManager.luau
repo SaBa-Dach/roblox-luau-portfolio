@@ -81,12 +81,24 @@ function ProfileManager._load(self: ProfileManager, player: Player): ()
 	self._loading[player] = true
 
 	-- Cancel ends a potentially long datastore wait as soon as this player leaves.
-	local profile = self._store:StartSessionAsync(self._keyPrefix .. tostring(player.UserId), {
-		Cancel = function(): boolean
-			return not self._started or not player:IsDescendantOf(Players)
-		end,
-	})
+	-- pcall resets the loading guard even if the store adapter throws; joining
+	-- with empty data after a persistence failure could overwrite a valid profile.
+	local succeeded, result = pcall(function(): Profile?
+		return self._store:StartSessionAsync(self._keyPrefix .. tostring(player.UserId), {
+			Cancel = function(): boolean
+				return not self._started or not player:IsDescendantOf(Players)
+			end,
+		})
+	end)
 	self._loading[player] = nil
+	if not succeeded then
+		warn(`Profile session request failed for user {player.UserId}: {result}`)
+		if player:IsDescendantOf(Players) then
+			player:Kick("Your data session could not be opened safely. Please rejoin.")
+		end
+		return
+	end
+	local profile = result :: Profile?
 
 	if profile == nil then
 		if player:IsDescendantOf(Players) then

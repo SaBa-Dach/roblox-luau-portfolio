@@ -174,4 +174,36 @@ test("Inventory rejects invalid limits, amounts and oversized saved data", funct
 	expect(function()
 		inventory:Add(123, 1)
 	end):toThrow()
+	expect(function()
+		inventory:Add("wood", math.huge)
+	end):toThrow()
+	expect(function()
+		inventory:Remove("wood", math.huge)
+	end):toThrow()
+end)
+
+test("Inventory rejects fractional slot counts and invalid stack definitions", function()
+	expect(function()
+		Inventory.new(DEFINITIONS, 1.5)
+	end):toThrow()
+	expect(function()
+		Inventory.new({ wood = { StackLimit = 0 } }, 2)
+	end):toThrow()
+	expect(function()
+		Inventory.new({ wood = { StackLimit = 1.5 } }, 2)
+	end):toThrow()
+end)
+
+test("Inventory rejects saved slots that violate the item schema", function()
+	for _, invalidSlot in {
+		{ ItemId = "unknown", Count = 1 },
+		{ ItemId = "wood", Count = 51 },
+		{ ItemId = "wood", Count = 1.5 },
+		{ ItemId = "wood", Count = -1 },
+		{ ItemId = "wood", Count = math.huge },
+	} do
+		expect(function()
+			newInventory(2, { invalidSlot })
+		end):toThrow()
+	end
 end)

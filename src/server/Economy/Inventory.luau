@@ -32,11 +32,25 @@ export type InventoryModel = {
 
 local DEFAULT_STACK_LIMIT = 1
 
+local function isFiniteInteger(value: number): boolean
+	return value == value and value ~= math.huge and value ~= -math.huge and value == math.floor(value)
+end
+
 local Inventory = {}
 Inventory.__index = Inventory
 
 function Inventory.new(itemDefinitions: ItemDefinitions, maxSlots: number, saved: { Slot }?): InventoryModel
-	assert(maxSlots >= 1, "maxSlots must be at least 1")
+	assert(isFiniteInteger(maxSlots) and maxSlots >= 1, "maxSlots must be a positive integer")
+	-- Validate persisted configuration at the boundary so later arithmetic can
+	-- assume integral capacities instead of silently rounding corrupted state.
+	for itemId, definition in itemDefinitions do
+		assert(type(itemId) == "string" and itemId ~= "", "item ids must be non-empty strings")
+		local stackLimit = definition.StackLimit
+		assert(
+			stackLimit == nil or (isFiniteInteger(stackLimit) and stackLimit >= 1),
+			`StackLimit for {itemId} must be a positive integer`
+		)
+	end
 	local self = setmetatable({
 		itemDefinitions = itemDefinitions,
 		maxSlots = maxSlots,
@@ -45,7 +59,12 @@ function Inventory.new(itemDefinitions: ItemDefinitions, maxSlots: number, saved
 
 	if saved ~= nil then
 		for _, slot in saved do
+			assert(type(slot) == "table", "saved inventory slots must be tables")
+			assert(type(slot.ItemId) == "string" and slot.ItemId ~= "", "saved inventory item ids must be non-empty strings")
+			assert(self.itemDefinitions[slot.ItemId] ~= nil, `saved inventory contains unknown item {slot.ItemId}`)
+			assert(isFiniteInteger(slot.Count) and slot.Count >= 0, "saved inventory counts must be non-negative integers")
 			if slot.Count > 0 then
+				assert(slot.Count <= self:_stackLimit(slot.ItemId), `saved stack for {slot.ItemId} exceeds its limit`)
 				local copy = { ItemId = slot.ItemId, Count = slot.Count }
 				table.insert(self.slots, copy)
 			end
@@ -88,7 +107,7 @@ end
 -- Returns (added, remainder). Unknown items and zero requests change nothing.
 function Inventory:Add(itemId: string, amount: number): (number, number)
 	assert(type(itemId) == "string", "itemId must be a string")
-	assert(amount >= 0 and amount == math.floor(amount), "amount must be a non-negative integer")
+	assert(isFiniteInteger(amount) and amount >= 0, "amount must be a finite non-negative integer")
 
 	local stackLimit = self:_stackLimit(itemId)
 	if stackLimit <= 0 or amount == 0 then
@@ -129,7 +148,7 @@ end
 -- Removes `amount` units completely or not at all. Returns success.
 function Inventory:Remove(itemId: string, amount: number): boolean
 	assert(type(itemId) == "string", "itemId must be a string")
-	assert(amount >= 0 and amount == math.floor(amount), "amount must be a non-negative integer")
+	assert(isFiniteInteger(amount) and amount >= 0, "amount must be a finite non-negative integer")
 	if amount == 0 then
 		return true
 	end
