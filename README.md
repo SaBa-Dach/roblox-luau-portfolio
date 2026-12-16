@@ -13,25 +13,22 @@ I’m inbo, a Roblox developer with four years of experience building round-base
 
 ## Demos
 
-- **Playable place:** [add a public Roblox experience URL]
 - **Hole Game:** [rounds, R6 combat, and persistent scoring](https://inbodev.com/hole-game.html)
 - **Tactical Weapon Framework:** [modular combat and server-authoritative hitscan](https://inbodev.com/tactical-weapons.html)
 - **4R Studios Community Bot:** [verification, moderation, support tickets, and deployment](https://inbodev.com/4r-community-bot.html)
 - **Repository:** [source, architecture notes, and test suite](https://github.com/SaBa-Dach/roblox-luau-portfolio)
 
-The repository is a code-focused systems sample. The portfolio site links to recorded project demos and implementation details; add a playable place URL here when one is ready to share.
+The case studies link to recorded project demos and explain the implementation decisions behind each system.
 
 ## Core competencies
 
 - **Luau:** strict mode, exported API types, small modules, testable pure logic.
-- **Gameplay architecture:** OOP service boundaries, finite-state machines, round and vote lifecycles, and data-oriented system design.
+- **Gameplay architecture:** OOP service boundaries, finite-state machines, round and vote lifecycles, and ECS/data-oriented system design.
 - **Networking and security:** intent-only client requests, server-owned targeting and damage, input validation, per-player cooldowns, and lifecycle cleanup, following [Roblox's client-server security guidance](https://create.roblox.com/docs/scripting/security/client-server-boundary).
 - **Player data:** [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) session locking, schema reconciliation, and atomic inventory operations.
-- **UI and product systems:** Roblox UI design and integration, reusable components, animated navigation, and state-driven client logic. [UI systems case study](https://inbodev.com/ui-systems.html)
+- **UI and product systems:** Roblox UI design and integration, reusable components, animated navigation, and Rodux-based state management. [UI systems case study](https://inbodev.com/ui-systems.html)
 - **Backend and community tooling:** Discord bots and service integrations, including [Roblox account verification, moderation, tickets, audit logs, and deployment](https://inbodev.com/4r-community-bot.html).
 - **Tooling:** Rojo project mapping, Lune unit tests, and GitHub Actions.
-
-For ECS or Rodux-specific work, share the project constraints and I’ll scope the implementation around the experience’s existing architecture.
 
 ## Featured systems
 
@@ -87,10 +84,6 @@ These are code-level bounds, not a device benchmark. Before quoting memory, netw
 - **Scope and revisions:** acceptance criteria and review rounds are agreed before kickoff; additions outside scope are quoted separately.
 - **Revenue share:** not accepted as payment.
 - **Robux:** available only through an agreed Roblox-compliant group or experience payout; DevEx is a creator-side conversion program, not a client payment rail.
-
-## Testimonials
-
-Client reviews are collected through the [portfolio site](https://inbodev.com/). This repository does not reproduce review text without the reviewer’s approval.
 
 ## Repository map
 
