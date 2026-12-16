@@ -1,36 +1,37 @@
 # Roblox Gameplay Systems Engineer
 
-**Independent Luau engineer · Server-authoritative gameplay · Rojo workflows**
+**Independent Roblox engineer · Gameplay systems, combat, rounds, and multiplayer features**
 
-I build maintainable Roblox gameplay systems with clear ownership boundaries, typed APIs, and security checks enforced on the server.
+I’m inbo, a Roblox developer with four years of experience building round-based frameworks, R6 combat, persistent data, rewards, shops, and interface logic. I take on focused commissions and long-term development, with organized Rojo and Git handoffs.
 
-**Availability:** [Open to commissions / limited / unavailable — update before publishing]  
+**Availability:** Open to individual commissions and long-term development  
 **Timezone:** Asia/Tbilisi (UTC+4)  
 **Email:** [maqsianelimd@gmail.com](mailto:maqsianelimd@gmail.com) · **Portfolio:** [inbodev.com](https://inbodev.com/)  
-**Discord:** [add public handle] · **Roblox:** [add profile link]
+**Discord:** [inbo_scripts](https://discord.com/users/1481990642174263462) · **Roblox:** [@mr_inbo](https://www.roblox.com/search/users?keyword=mr_inbo)
 
 ![CI test status](https://github.com/SaBa-Dach/roblox-luau-portfolio/actions/workflows/tests.yml/badge.svg)
 
 ## Demos
 
-- **Playable place:** [publish Roblox experience URL]
-- **Combat system:** [add short gameplay video or GIF]
-- **Round voting and lifecycle:** [add short gameplay video or GIF]
+- **Playable place:** [add a public Roblox experience URL]
+- **Hole Game:** [rounds, R6 combat, and persistent scoring](https://inbodev.com/hole-game.html)
+- **Tactical Weapon Framework:** [modular combat and server-authoritative hitscan](https://inbodev.com/tactical-weapons.html)
+- **4R Studios Community Bot:** [verification, moderation, support tickets, and deployment](https://inbodev.com/4r-community-bot.html)
 - **Repository:** [source, architecture notes, and test suite](https://github.com/SaBa-Dach/roblox-luau-portfolio)
 
-The repository is a focused systems sample. It does not include a finished map, production UI, sound, or published place yet; add a playable demo and media before sending this page to clients.
+The repository is a code-focused systems sample. The portfolio site links to recorded project demos and implementation details; add a playable place URL here when one is ready to share.
 
 ## Core competencies
 
 - **Luau:** strict mode, exported API types, small modules, testable pure logic.
-- **Gameplay architecture:** OOP service boundaries, finite-state machines, round and vote lifecycles. ECS/data-oriented work: [link a shipped or playable example].
+- **Gameplay architecture:** OOP service boundaries, finite-state machines, round and vote lifecycles, and data-oriented system design.
 - **Networking and security:** intent-only client requests, server-owned targeting and damage, input validation, per-player cooldowns, and lifecycle cleanup, following [Roblox's client-server security guidance](https://create.roblox.com/docs/scripting/security/client-server-boundary).
 - **Player data:** [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) session locking, schema reconciliation, and atomic inventory operations.
-- **UI and product systems:** Roblox UI / Rodux: [link an implementation or demo].
-- **Backend and community tooling:** Discord bots / service integrations: [link an implementation or demo].
+- **UI and product systems:** Roblox UI design and integration, reusable components, animated navigation, and state-driven client logic. [UI systems case study](https://inbodev.com/ui-systems.html)
+- **Backend and community tooling:** Discord bots and service integrations, including [Roblox account verification, moderation, tickets, audit logs, and deployment](https://inbodev.com/4r-community-bot.html).
 - **Tooling:** Rojo project mapping, Lune unit tests, and GitHub Actions.
 
-The linked source directly demonstrates the first four areas. The bracketed links are evidence slots for work not included in this repository; replace them with real examples or remove those claims before publishing.
+For ECS or Rodux-specific work, share the project constraints and I’ll scope the implementation around the experience’s existing architecture.
 
 ## Featured systems
 
@@ -77,27 +78,19 @@ These are code-level bounds, not a device benchmark. Before quoting memory, netw
 
 | Tier | Scope | Starting rate | Delivery target |
 | --- | --- | --- | --- |
-| **Audit** | Written architecture/security review and prioritized fixes | [USD rate] | [business days] |
-| **Feature** | One bounded gameplay or data system with handoff notes | [USD rate] | [business days] |
-| **Production system** | Scoped implementation, integration support, and agreed review window | [USD rate] | [agreed schedule] |
+| **Focused task** | A contained fix or mechanic with a clear acceptance condition | From **$10** | Delivery date agreed after scope review |
+| **Standalone system** | A complete feature across client, server, UI, or persistent data | Scoped quote | Milestones and date agreed before kickoff |
+| **Connected systems build** | A round framework or experience made of connected systems | Scoped quote | Milestone schedule agreed before kickoff |
 
-- **Payment:** USD by [invoice method]. Robux only by an agreed Roblox-compliant group or experience payout; DevEx conversion is handled by eligible creators and is not a direct client payment method.
-- **Milestones:** written scope, acceptance criteria, and delivery dates agreed before work starts. Larger work is split into reviewable milestones.
-- **Turnaround:** dates are confirmed after scope and access are agreed. No automatic turnaround guarantee is offered until these fields are set and capacity is checked.
-- **Revisions and support:** [number] review rounds and [support period] are included; additions outside the accepted scope are quoted separately.
-- **Ownership:** source and asset handoff terms are documented in the proposal and take effect after final payment.
-
-Replace the bracketed rates and service terms with your actual offer before publishing; they are intentionally not invented here.
+- **Payment:** PayPal, crypto, or another agreed platform. Focused tasks are paid upfront; larger systems use 50% upfront and 50% on delivery.
+- **Turnaround:** the delivery date is agreed in writing after reviewing scope, dependencies, and access. Multi-system work is split into milestones.
+- **Scope and revisions:** acceptance criteria and review rounds are agreed before kickoff; additions outside scope are quoted separately.
+- **Revenue share:** not accepted as payment.
+- **Robux:** available only through an agreed Roblox-compliant group or experience payout; DevEx is a creator-side conversion program, not a client payment rail.
 
 ## Testimonials
 
-> “[Insert an approved client or teammate quote describing a delivered result.]”  
-> — [Name, role, project link]
-
-> “[Insert a second approved vouch, or remove this block.]”  
-> — [Name, role, project link]
-
-No testimonials are currently represented as real endorsements.
+Client reviews are collected through the [portfolio site](https://inbodev.com/). This repository does not reproduce review text without the reviewer’s approval.
 
 ## Repository map
 
@@ -138,4 +131,4 @@ lune run tests/run.luau
 
 ## Contact
 
-For a scoped system build or code audit, email [maqsianelimd@gmail.com](mailto:maqsianelimd@gmail.com) with the experience link, player count target, required deliverables, and deadline.
+For a scoped system build or code audit, [message me on Discord](https://discord.com/users/1481990642174263462) or email [maqsianelimd@gmail.com](mailto:maqsianelimd@gmail.com) with the experience link, player count target, required deliverables, budget, and deadline.
