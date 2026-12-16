@@ -76,7 +76,7 @@ Pure gameplay rules have a Lune test suite. Roblox-bound behavior requires Studi
 
 - **Focused task:** from **$10**, paid upfront.
 - **Standalone or connected system:** scoped quote; **50% upfront and 50% on delivery**.
-- **Payment:** PayPal, crypto, or another platform agreed before work begins. Revenue share may be considered for games already generating revenue.
+- **Payment:** PayPal, crypto, or another platform agreed before work begins. Revenue share is accepted only for games already generating revenue.
 - **Schedule:** delivery date and milestones are agreed after scope and dependencies are reviewed. No blanket turnaround promise.
 
 ## Inspect and run
