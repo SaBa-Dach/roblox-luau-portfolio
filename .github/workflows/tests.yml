@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  luau-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lune 0.11.2
+        run: |
+          curl -fsSL -o lune.zip https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip
+          unzip -q lune.zip -d lune-bin
+          chmod +x lune-bin/lune
+          echo "$PWD/lune-bin" >> "$GITHUB_PATH"
+
+      - name: Run Luau tests
+        run: lune run tests/run.luau
