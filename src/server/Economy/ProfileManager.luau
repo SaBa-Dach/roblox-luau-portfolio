@@ -1,95 +1,134 @@
 --!strict
--- Profile lifecycle wrapper around ProfileService / ProfileStore.
---
--- The store is injected by the caller (see the example at the bottom of this
--- comment), so this module owns only the session rules:
---   * retry loading before kicking
---   * lock the profile to one server session
---   * reconcile missing template fields
---   * handle the player leaving while the profile is still loading
---   * release cleanly and kick when another server takes over the session
+--- @module ProfileManager
+--- Adapts ProfileStore's single-writer sessions to the Roblox player lifecycle.
+--- Store API: https://github.com/MadStudioRoblox/ProfileStore/blob/main/docs/api.md
+-- Session lifecycle adapter for ProfileStore. The external store owns retries,
+-- autosaves and UpdateAsync session locking; this layer owns player lifetime.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Maid = require(Shared:WaitForChild("Maid"))
 local Signal = require(Shared:WaitForChild("Signal"))
 
+export type ProfileData = { [string]: unknown }
+
+export type Profile = {
+	Data: ProfileData,
+	AddUserId: (self: Profile, userId: number) -> (),
+	Reconcile: (self: Profile) -> (),
+	IsActive: (self: Profile) -> boolean,
+	EndSession: (self: Profile) -> (),
+	OnSessionEnd: RBXScriptSignal,
+}
+
+export type ProfileStore = {
+	StartSessionAsync: (
+		self: ProfileStore,
+		key: string,
+		params: { Cancel: () -> boolean }
+	) -> Profile?,
+}
+
 export type Options = {
-	Store: any,
-	Template: { [string]: any },
+	Store: ProfileStore,
 	KeyPrefix: string?,
-	MaxAttempts: number?,
-	RetryDelay: number?,
+}
+
+export type ProfileManager = {
+	_store: ProfileStore,
+	_keyPrefix: string,
+	_loading: { [Player]: boolean },
+	_started: boolean,
+	_destroyed: boolean,
+	_profiles: { [Player]: Profile },
+	_profileConnections: { [Player]: RBXScriptConnection },
+	_maid: Maid.Maid,
+	ProfileLoaded: Signal.Signal,
+	ProfileReleased: Signal.Signal,
+	_load: (self: ProfileManager, player: Player) -> (),
+	Start: (self: ProfileManager) -> (),
+	Get: (self: ProfileManager, player: Player) -> Profile?,
+	Release: (self: ProfileManager, player: Player) -> (),
+	Stop: (self: ProfileManager) -> (),
+	Destroy: (self: ProfileManager) -> (),
 }
 
 local ProfileManager = {}
 ProfileManager.__index = ProfileManager
 
-function ProfileManager.new(options: Options)
-	assert(options ~= nil and options.Store ~= nil, "options.Store is required")
-	assert(type(options.Template) == "table", "options.Template is required")
-
-	local self = setmetatable({
+function ProfileManager.new(options: Options): ProfileManager
+	assert(options.Store ~= nil, "options.Store is required")
+	return setmetatable({
 		_store = options.Store,
-		_template = options.Template,
 		_keyPrefix = options.KeyPrefix or "Player_",
-		_maxAttempts = options.MaxAttempts or 5,
-		_retryDelay = options.RetryDelay or 5,
-		_profiles = {} :: { [Player]: any },
+		_profiles = {} :: { [Player]: Profile },
+		_profileConnections = {} :: { [Player]: RBXScriptConnection },
 		_loading = {} :: { [Player]: boolean },
-		_connections = {} :: { RBXScriptConnection },
+		_started = false,
+		_destroyed = false,
+		_maid = Maid.new(),
 		ProfileLoaded = Signal.new(),
 		ProfileReleased = Signal.new(),
-	}, ProfileManager)
-
-	return self
+	}, ProfileManager) :: ProfileManager
 end
 
-function ProfileManager:_load(player: Player)
-	if self._loading[player] or self._profiles[player] ~= nil then
+function ProfileManager._load(self: ProfileManager, player: Player): ()
+	if self._loading[player] or self._profiles[player] ~= nil or not self._started or self._destroyed then
 		return
 	end
 	self._loading[player] = true
 
-	local key = self._keyPrefix .. tostring(player.UserId)
-	local profile = nil
-
-	for attempt = 1, self._maxAttempts do
-		profile = self._store:LoadProfileAsync(key, "ForceLoad")
-		if profile ~= nil then
-			break
-		end
-		if not player:IsDescendantOf(Players) then
-			self._loading[player] = nil
-			return
-		end
-		if attempt < self._maxAttempts then
-			task.wait(self._retryDelay)
-		end
-	end
-
+	-- Cancel ends a potentially long datastore wait as soon as this player leaves.
+	local profile = self._store:StartSessionAsync(self._keyPrefix .. tostring(player.UserId), {
+		Cancel = function(): boolean
+			return not self._started or not player:IsDescendantOf(Players)
+		end,
+	})
 	self._loading[player] = nil
 
 	if profile == nil then
-		player:Kick("Your data could not be loaded. Please rejoin.")
+		if player:IsDescendantOf(Players) then
+			player:Kick("Your data session could not be opened safely. Please rejoin.")
+		end
 		return
 	end
 
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
 
-	profile:ListenToRelease(function()
+	local sessionConnection = profile.OnSessionEnd:Connect(function()
+		local wasLoaded = self._profiles[player] == profile
 		self._profiles[player] = nil
-		self.ProfileReleased:Fire(player)
-		if player:IsDescendantOf(Players) then
-			player:Kick("Your session was opened on another server.")
+		local connection = self._profileConnections[player]
+		self._profileConnections[player] = nil
+		if connection ~= nil then
+			connection:Disconnect()
+		end
+		if wasLoaded then
+			self.ProfileReleased:Fire(player)
+		end
+		if wasLoaded and player:IsDescendantOf(Players) then
+			player:Kick("Your data session ended. Please rejoin.")
 		end
 	end)
+	self._profileConnections[player] = sessionConnection
 
-	-- The player may have left while LoadProfileAsync was yielding.
-	if not player:IsDescendantOf(Players) then
-		profile:Release()
+	-- A player can leave while StartSessionAsync yields; release instead of
+	-- retaining a live session that has no owner in this server.
+	if not player:IsDescendantOf(Players) or not self._started or self._destroyed then
+		self._profileConnections[player] = nil
+		sessionConnection:Disconnect()
+		profile:EndSession()
+		return
+	end
+	if not profile:IsActive() then
+		self._profileConnections[player] = nil
+		sessionConnection:Disconnect()
+		if player:IsDescendantOf(Players) then
+			player:Kick("Your data session ended while joining. Please rejoin.")
+		end
 		return
 	end
 
@@ -98,57 +137,76 @@ function ProfileManager:_load(player: Player)
 end
 
 function ProfileManager:Start()
-	table.insert(self._connections, Players.PlayerAdded:Connect(function(player: Player)
-		self:_load(player)
+	if self._started or self._destroyed then
+		return
+	end
+	self._started = true
+
+	self._maid:GiveTask(Players.PlayerAdded:Connect(function(player: Player)
+		task.spawn(ProfileManager._load, self, player)
 	end))
-	table.insert(self._connections, Players.PlayerRemoving:Connect(function(player: Player)
+	self._maid:GiveTask(Players.PlayerRemoving:Connect(function(player: Player)
 		self:Release(player)
 	end))
 
-	-- Covers players that joined before Start ran (Studio play solo, hot reload).
+	-- Covers players who arrived before this service started during a hot reload.
 	for _, player in Players:GetPlayers() do
-		task.spawn(function()
-			self:_load(player)
-		end)
+		task.spawn(ProfileManager._load, self, player)
 	end
 end
 
-function ProfileManager:Get(player: Player): any?
+function ProfileManager:Get(player: Player): Profile?
 	return self._profiles[player]
 end
 
 function ProfileManager:Release(player: Player)
 	local profile = self._profiles[player]
-	if profile ~= nil then
-		self._profiles[player] = nil
-		profile:Release()
+	if profile == nil then
+		return
 	end
+	self._profiles[player] = nil
+	local connection = self._profileConnections[player]
+	self._profileConnections[player] = nil
+	if connection ~= nil then
+		connection:Disconnect()
+	end
+	profile:EndSession()
+	self.ProfileReleased:Fire(player)
 end
 
 function ProfileManager:Stop()
-	for _, connection in self._connections do
-		connection:Disconnect()
+	if not self._started then
+		return
 	end
-	table.clear(self._connections)
+	self._started = false
+	self._maid:DoCleaning()
 
-	local pending: { Player } = {}
+	local activePlayers: { Player } = {}
 	for player in self._profiles do
-		table.insert(pending, player)
+		table.insert(activePlayers, player)
 	end
-	for _, player in pending do
+	for _, player in activePlayers do
 		self:Release(player)
 	end
 end
 
--- Usage inside your own bootstrap:
---
---   local ProfileService = require(ServerScriptService.ProfileService)
---   local ProfileManager = require(script.Parent.ProfileManager)
---   local store = ProfileService.GetProfileStore("PlayerData", Template)
---   local profiles = ProfileManager.new({ Store = store, Template = Template })
---   profiles:Start()
---   profiles.ProfileLoaded:Connect(function(player, profile)
---       -- reconcile shop state from profile.Data here
---   end)
+function ProfileManager:Destroy()
+	if self._destroyed then
+		return
+	end
+	self:Stop()
+	self._destroyed = true
+	for _, connection in self._profileConnections do
+		connection:Disconnect()
+	end
+	table.clear(self._profileConnections)
+	self.ProfileLoaded:DisconnectAll()
+	self.ProfileReleased:DisconnectAll()
+	self._maid:Destroy()
+end
+
+-- Create the store once with `ProfileStore.New(name, template)`, then inject it:
+--   local manager = ProfileManager.new({ Store = playerStore })
+-- The template belongs to ProfileStore so Reconcile remains versioned centrally.
 
 return ProfileManager

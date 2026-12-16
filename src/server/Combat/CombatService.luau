@@ -1,4 +1,6 @@
 --!strict
+--- @module CombatService
+--- Resolves attack intent on the server to avoid trusting client hit claims.
 -- Server-authoritative melee combat.
 --
 -- Flow:
@@ -11,9 +13,17 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Maid = require(Shared:WaitForChild("Maid"))
 local CombatConfig = require(script.Parent.CombatConfig)
 local ComboTracker = require(script.Parent.ComboTracker)
 local HitValidator = require(script.Parent.HitValidator)
+
+export type Service = {
+	Config: typeof(CombatConfig),
+	Combo: ComboTracker.ComboTracker,
+	Destroy: () -> (),
+}
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local attackRequest = remotes:WaitForChild("AttackRequest") :: RemoteEvent
@@ -21,6 +31,7 @@ local combatFeedback = remotes:WaitForChild("CombatFeedback") :: RemoteEvent
 
 local combo = ComboTracker.new(CombatConfig.Combo)
 local lastRequestAt: { [Player]: number } = {}
+local maid = Maid.new()
 
 local function reject(player: Player, reason: string)
 	combatFeedback:FireClient(player, { ok = false, reason = reason })
@@ -32,7 +43,9 @@ local function handleAttack(player: Player)
 	-- Rate limit every request before doing any gameplay work.
 	local previous = lastRequestAt[player]
 	if previous ~= nil and now - previous < CombatConfig.RequestCooldown then
-		return reject(player, "cooldown")
+		-- Drop early requests silently: echoing a rejection for every spammed
+		-- packet would turn the input remote into a response-amplification path.
+		return
 	end
 	lastRequestAt[player] = now
 
@@ -73,16 +86,25 @@ local function handleAttack(player: Player)
 	})
 end
 
-attackRequest.OnServerEvent:Connect(function(player: Player)
+maid:GiveTask(attackRequest.OnServerEvent:Connect(function(player: Player)
 	handleAttack(player)
-end)
+end))
 
-Players.PlayerRemoving:Connect(function(player: Player)
+maid:GiveTask(Players.PlayerRemoving:Connect(function(player: Player)
 	lastRequestAt[player] = nil
 	combo:Clear(player)
-end)
+end))
 
-return {
+local service: Service = {
 	Config = CombatConfig,
 	Combo = combo,
+	Destroy = function()
+		maid:Destroy()
+		for player in lastRequestAt do
+			combo:Clear(player)
+		end
+		table.clear(lastRequestAt)
+	end,
 }
+
+return service

@@ -1,6 +1,8 @@
 --!strict
+--- @module ComboTracker
+--- Pure timing rules remain easy to test without a running DataModel.
 -- Pure Luau combo tracker. No Roblox globals, so the timing rules are covered
--- by unit tests in tests/ComboTracker.spec.luau.
+-- by unit tests in tests/ComboTrackerSpec.luau.
 
 export type ComboStep = {
 	Damage: number,
@@ -19,22 +21,32 @@ type TrackerState = {
 	lastHitAt: number,
 }
 
+export type ActorKey = Player | string | number | { [string]: unknown }
+export type ComboTracker = {
+	config: ComboConfig,
+	_states: { [ActorKey]: TrackerState },
+	Peek: (self: ComboTracker, actor: ActorKey, now: number) -> number,
+	ConfirmHit: (self: ComboTracker, actor: ActorKey, now: number) -> number,
+	Clear: (self: ComboTracker, actor: ActorKey) -> (),
+	Prune: (self: ComboTracker, now: number) -> number,
+}
+
 local ComboTracker = {}
 ComboTracker.__index = ComboTracker
 
-function ComboTracker.new(config: ComboConfig)
+function ComboTracker.new(config: ComboConfig): ComboTracker
 	assert(#config.Steps > 0, "ComboConfig.Steps must not be empty")
 	assert(config.Window > 0, "ComboConfig.Window must be positive")
 	local self = setmetatable({
 		config = config,
-		_states = {} :: { [any]: TrackerState },
+		_states = {} :: { [ActorKey]: TrackerState },
 	}, ComboTracker)
-	return self
+	return self :: ComboTracker
 end
 
 -- Returns the step index that would be used if a hit landed at `now`.
-function ComboTracker:Peek(player: any, now: number): number
-	local state = self._states[player]
+function ComboTracker:Peek(actor: ActorKey, now: number): number
+	local state = self._states[actor]
 	if state == nil or now - state.lastHitAt > self.config.Window then
 		return 1
 	end
@@ -46,14 +58,14 @@ function ComboTracker:Peek(player: any, now: number): number
 end
 
 -- Advances the chain and returns the 1-based step index for the hit.
-function ComboTracker:ConfirmHit(player: any, now: number): number
-	local step = self:Peek(player, now)
-	self._states[player] = { step = step, lastHitAt = now }
+function ComboTracker:ConfirmHit(actor: ActorKey, now: number): number
+	local step = self:Peek(actor, now)
+	self._states[actor] = { step = step, lastHitAt = now }
 	return step
 end
 
-function ComboTracker:Clear(player: any)
-	self._states[player] = nil
+function ComboTracker:Clear(actor: ActorKey)
+	self._states[actor] = nil
 end
 
 -- Drops idle players so the table stays bounded on long-running servers.

@@ -13,6 +13,7 @@ This document explains how the modules in `src/` fit together, where the trust b
 
 | Module | Side | Uses Roblox APIs | Automated tests |
 | --- | --- | --- | --- |
+| `shared/Maid` | shared | no | lifecycle behavior should be exercised in Studio |
 | `shared/Signal` | shared | no | `SignalSpec` |
 | `shared/StateMachine` | shared | no | `StateMachineSpec` |
 | `server/Combat/CombatConfig` | server | no | tuning data |
@@ -23,13 +24,13 @@ This document explains how the modules in `src/` fit together, where the trust b
 | `server/Rounds/MapVoteService` | server | no | `MapVoteServiceSpec` |
 | `server/Rounds/RoundService` | server | Players, task scheduler | uses tested `StateMachine` and `MapVoteService` |
 | `server/Economy/Inventory` | server | no | `InventorySpec` |
-| `server/Economy/ProfileManager` | server | Players, ProfileService store (injected) | session wrapper, not run under Lune |
+| `server/Economy/ProfileManager` | server | Players, ProfileStore (injected) | session wrapper, not run under Lune |
 | `client/CombatController` | client | UserInputService, RemoteEvent | Studio behavior |
 
 ## Combat request flow
 
 1. `CombatController` fires `AttackRequest:FireServer()` with zero arguments on mouse button 1, touch, or gamepad R1. It keeps a 0.25 second local interval to reduce network chatter. That interval is not a security control; the server enforces its own limits.
-2. `CombatService` rate limits each player with `CombatConfig.RequestCooldown` before doing any gameplay work. Requests that arrive too early are rejected with reason `cooldown`.
+2. `CombatService` rate limits each player with `CombatConfig.RequestCooldown` before doing any gameplay work. Requests that arrive too early are dropped without a reply; responding to every spammed request would create avoidable outbound traffic.
 3. `HitValidator.SelectTarget` walks the live player list and calls `Validate` for each candidate. `Validate` rejects:
    - the attacker targeting themselves or a player who has left `Players`
    - teammates when `FriendlyFire` is false
@@ -40,12 +41,12 @@ This document explains how the modules in `src/` fit together, where the trust b
    - targets behind geometry: a raycast between chest points, excluding both characters and ignoring water, must be clear
 
    The closest valid target wins. Positions are read when the server handles the request; there is no lag compensation.
-4. `ComboTracker:ConfirmHit` advances the chain. Hits within `Combo.Window` of the previous hit step from 1 to 2 to 3 and then wrap back to 1. A request that finds no target clears the chain, and `Prune` removes idle entries so the table stays bounded. `Peek` reads the next step without mutating state.
+4. `ComboTracker:ConfirmHit` advances the chain. Hits within `Combo.Window` of the previous hit step from 1 to 2 to 3 and then wrap back to 1. A request that finds no target clears the chain. `Prune` is available to remove idle entries; normal player removal also clears that player's state. `Peek` reads the next step without mutating state.
 5. `CombatService` applies `step.Damage` with `Humanoid:TakeDamage` on the server.
 6. `CombatFeedback` sends the server decision:
    - to the attacker: `{ ok = true, target, step, damage }`
    - to the target: `{ ok = true, attacker, step, damage, knockback }`
-   - to the requester on rejection: `{ ok = false, reason }`
+   - to the requester on gameplay rejection: `{ ok = false, reason }`; cooldown packets are silent
 
 ### What a modified client cannot do
 
@@ -91,16 +92,18 @@ Public surface:
 
 ## Profile lifecycle
 
-`ProfileManager` is a session wrapper around a caller supplied ProfileService store. It does not vendor ProfileService itself.
+`ProfileManager` is a player-lifecycle adapter around a caller-supplied ProfileStore. It does not vendor the persistence dependency or hide the host game's template and store name.
 
 On join:
 
-1. Retry `LoadProfileAsync` up to `MaxAttempts` times, waiting `RetryDelay` between attempts. If the player leaves while loading, loading stops quietly.
-2. If loading still fails, kick the player with a rejoin message.
-3. Lock the profile with `AddUserId`, fill missing template fields with `Reconcile`, and register `ListenToRelease`.
-4. If the player left during loading, release the profile immediately. Otherwise store it and fire `ProfileLoaded(player, profile)`.
+1. Call `StartSessionAsync` with a `Cancel` callback tied to player presence and service lifetime. ProfileStore owns the datastore retry/session-lock policy.
+2. If no session is returned while the player remains connected, kick rather than start with empty data.
+3. Associate the user ID, fill missing fields with `Reconcile`, and subscribe to `OnSessionEnd`.
+4. If the player leaves or the service stops during loading, call `EndSession` immediately. Otherwise store the session and fire `ProfileLoaded(player, profile)`.
 
-While playing, a release caused by another server taking over the session clears the stored profile, fires `ProfileReleased(player)`, and kicks the player if they are still in the server. `PlayerRemoving` releases the profile. `Stop()` disconnects listeners and releases every remaining profile.
+While playing, an external session end clears the profile, fires `ProfileReleased(player)`, and kicks the player if they are still in the server. `PlayerRemoving` and `Stop()` call `EndSession`. Maid-owned connections are disconnected during stop/destroy, and signals are cleared when the manager is destroyed.
+
+Gameplay mutations to `Profile.Data` belong on the server and should be synchronous between validation and commit; do not yield while a purchase or transfer is half-applied. For a transfer involving two players, confirm both sessions are active before changing either profile, then make both writes without yielding. `Inventory:Remove` is all-or-nothing, while `Add` reports overflow so the caller can decide whether to reject, mail, or drop the remainder.
 
 ## Economy inventory
 
@@ -121,4 +124,4 @@ Pure modules are tested with Lune 0.11.x using a small dependency free harness (
 lune run tests/run.luau
 ```
 
-Roblox-bound modules (`CombatService`, `HitValidator`, `RoundService`, `ProfileManager`, `CombatController`) cannot run under Lune because they require the Roblox data model. They are kept thin around the tested logic and are verified in Studio.
+Roblox-bound modules (`CombatService`, `HitValidator`, `RoundService`, `ProfileManager`, `CombatController`) cannot run under Lune because they require the Roblox data model. They are kept thin around tested logic and require Roblox Studio integration validation in the consuming place.

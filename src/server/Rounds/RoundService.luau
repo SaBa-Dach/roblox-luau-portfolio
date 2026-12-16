@@ -1,4 +1,6 @@
 --!strict
+--- @module RoundService
+--- One short tick loop prevents stale long-delay callbacks from changing phases.
 -- Server-owned round lifecycle:
 --   Waiting -> Voting -> Playing -> Ending -> (Voting or Waiting)
 --
@@ -10,16 +12,54 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Maid = require(Shared:WaitForChild("Maid"))
 local Signal = require(Shared:WaitForChild("Signal"))
 local StateMachine = require(Shared:WaitForChild("StateMachine"))
 
 local RoundConfig = require(script.Parent.RoundConfig)
 local MapVoteService = require(script.Parent.MapVoteService)
 
+export type RoundResults = { [string]: unknown }
+export type RoundPayload = {
+	mapId: string?,
+	reason: string?,
+	results: RoundResults?,
+}
+export type RoundState = {
+	phase: string,
+	remaining: number,
+	roundNumber: number,
+	mapId: string?,
+}
+export type RoundService = {
+	config: RoundConfig.Config,
+	voting: MapVoteService.MapVoteService,
+	machine: StateMachine.StateMachine,
+	roundNumber: number,
+	currentMap: string?,
+	phaseEndsAt: number,
+	running: boolean,
+	_destroyed: boolean,
+	_tickThread: thread?,
+	_maid: Maid.Maid,
+	PhaseChanged: Signal.Signal,
+	RoundStarted: Signal.Signal,
+	RoundEnded: Signal.Signal,
+	Start: (self: RoundService) -> (),
+	Stop: (self: RoundService) -> (),
+	Destroy: (self: RoundService) -> (),
+	_transition: (self: RoundService, toPhase: string, payload: RoundPayload?) -> boolean,
+	_tick: (self: RoundService) -> (),
+	_durationFor: (self: RoundService, phase: string) -> number,
+	RequestEnd: (self: RoundService, reason: string?, results: RoundResults?) -> boolean,
+	CastVote: (self: RoundService, player: Player, mapId: string) -> boolean,
+	GetState: (self: RoundService) -> RoundState,
+}
+
 local RoundService = {}
 RoundService.__index = RoundService
 
-function RoundService.new(config: any?)
+function RoundService.new(config: RoundConfig.Config?): RoundService
 	local resolvedConfig = config or RoundConfig
 	local self = setmetatable({
 		config = resolvedConfig,
@@ -28,8 +68,9 @@ function RoundService.new(config: any?)
 		currentMap = nil :: string?,
 		phaseEndsAt = 0,
 		running = false,
+		_destroyed = false,
 		_tickThread = nil :: thread?,
-		_playerRemovingConnection = nil :: RBXScriptConnection?,
+		_maid = Maid.new(),
 		PhaseChanged = Signal.new(),
 		RoundStarted = Signal.new(),
 		RoundEnded = Signal.new(),
@@ -42,7 +83,7 @@ function RoundService.new(config: any?)
 		Ending = { Allowed = { "Voting", "Waiting" } },
 	})
 
-	return self
+	return self :: RoundService
 end
 
 function RoundService:_durationFor(phase: string): number
@@ -56,7 +97,7 @@ function RoundService:_durationFor(phase: string): number
 	return math.huge
 end
 
-function RoundService:_transition(toPhase: string, payload: any?): boolean
+function RoundService:_transition(toPhase: string, payload: RoundPayload?): boolean
 	local duration = self:_durationFor(toPhase)
 	if not self.machine:Transition(toPhase, payload) then
 		return false
@@ -67,7 +108,7 @@ function RoundService:_transition(toPhase: string, payload: any?): boolean
 
 	if toPhase == "Playing" then
 		self.roundNumber += 1
-		self.currentMap = type(payload) == "table" and payload.mapId or nil
+		self.currentMap = payload and payload.mapId or nil
 		self.RoundStarted:Fire(self.roundNumber, self.currentMap)
 	elseif toPhase == "Ending" then
 		self.RoundEnded:Fire(self.roundNumber, self.currentMap, payload)
@@ -77,7 +118,7 @@ function RoundService:_transition(toPhase: string, payload: any?): boolean
 end
 
 -- Lets gameplay code finish a round early with results for the End screen.
-function RoundService:RequestEnd(reason: string?, results: any?): boolean
+function RoundService:RequestEnd(reason: string?, results: RoundResults?): boolean
 	if self.machine.state ~= "Playing" then
 		return false
 	end
@@ -143,14 +184,14 @@ function RoundService:_tick()
 end
 
 function RoundService:Start()
-	if self.running then
+	if self.running or self._destroyed then
 		return
 	end
 	self.running = true
 
-	self._playerRemovingConnection = Players.PlayerRemoving:Connect(function(player: Player)
+	self._maid:GiveTask(Players.PlayerRemoving:Connect(function(player: Player)
 		self.voting:ClearVote(player)
-	end)
+	end))
 
 	self._tickThread = task.spawn(function()
 		while self.running do
@@ -158,6 +199,7 @@ function RoundService:Start()
 			task.wait(self.config.TickInterval)
 		end
 	end)
+	self._maid:GiveTask(self._tickThread)
 end
 
 function RoundService:Stop()
@@ -165,17 +207,23 @@ function RoundService:Stop()
 		return
 	end
 	self.running = false
-	if self._playerRemovingConnection ~= nil then
-		self._playerRemovingConnection:Disconnect()
-		self._playerRemovingConnection = nil
-	end
-	if self._tickThread ~= nil then
-		task.cancel(self._tickThread)
-		self._tickThread = nil
-	end
+	self._maid:DoCleaning()
+	self._tickThread = nil
 end
 
-function RoundService:GetState()
+function RoundService:Destroy()
+	if self._destroyed then
+		return
+	end
+	self:Stop()
+	self._destroyed = true
+	self.PhaseChanged:DisconnectAll()
+	self.RoundStarted:DisconnectAll()
+	self.RoundEnded:DisconnectAll()
+	self._maid:Destroy()
+end
+
+function RoundService:GetState(): RoundState
 	local phase = self.machine.state
 	local remaining = 0
 	if phase == "Voting" or phase == "Playing" or phase == "Ending" then

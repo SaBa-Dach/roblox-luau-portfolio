@@ -1,6 +1,18 @@
+--!strict
+--- @module RoundConfig
+--- Keeps phase timing and map choices reviewable separately from orchestration.
 -- Round and matchmaking tuning for RoundService.
 
-local RoundConfig = {
+export type Config = {
+	MinPlayers: number,
+	TickInterval: number,
+	VotingDuration: number,
+	RoundDuration: number,
+	EndingDuration: number,
+	Maps: { string },
+}
+
+local RoundConfig: Config = {
 	MinPlayers = 2,
 	TickInterval = 0.25,
 	VotingDuration = 15,

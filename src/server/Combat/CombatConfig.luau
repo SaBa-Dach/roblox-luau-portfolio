@@ -1,8 +1,33 @@
+--!strict
+--- @module CombatConfig
+--- Server-only tuning keeps hit authority and balance out of client control.
 -- Combat tuning lives in one server-side table. Clients never read these
 -- numbers for hit decisions; they only receive feedback after the server
 -- has already resolved an attack.
 
-local CombatConfig = {
+export type ComboStep = {
+	Damage: number,
+	Knockback: number,
+	HitDelay: number,
+}
+
+export type ComboConfig = {
+	Window: number,
+	ResetAfterMiss: number,
+	Steps: { ComboStep },
+}
+
+export type Config = {
+	MaxRange: number,
+	TargetRadius: number,
+	MaxAngleDegrees: number,
+	MaxVerticalOffset: number,
+	RequestCooldown: number,
+	FriendlyFire: boolean,
+	Combo: ComboConfig,
+}
+
+local CombatConfig: Config = {
 	-- Distance between root parts. TargetRadius adds leniency for body width.
 	MaxRange = 8,
 	TargetRadius = 2.5,

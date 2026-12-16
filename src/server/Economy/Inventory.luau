@@ -1,7 +1,9 @@
 --!strict
+--- @module Inventory
+--- Pure slot rules make mutations atomic and independent from DataStore yielding.
 -- Pure Luau inventory. Every mutation is atomic: a failed Remove leaves the
 -- slots untouched, and Add reports how much fit so callers can handle overflow
--- explicitly. No Roblox globals, covered by tests/Inventory.spec.luau.
+-- explicitly. No Roblox globals, covered by tests/InventorySpec.luau.
 
 export type ItemDefinition = {
 	StackLimit: number?,
@@ -16,12 +18,24 @@ export type Slot = {
 	Count: number,
 }
 
+export type InventoryModel = {
+	itemDefinitions: ItemDefinitions,
+	maxSlots: number,
+	slots: { Slot },
+	CapacityFor: (self: InventoryModel, itemId: string) -> number,
+	Add: (self: InventoryModel, itemId: string, amount: number) -> (number, number),
+	Count: (self: InventoryModel, itemId: string) -> number,
+	Remove: (self: InventoryModel, itemId: string, amount: number) -> boolean,
+	UsedSlots: (self: InventoryModel) -> number,
+	ToTable: (self: InventoryModel) -> { Slot },
+}
+
 local DEFAULT_STACK_LIMIT = 1
 
 local Inventory = {}
 Inventory.__index = Inventory
 
-function Inventory.new(itemDefinitions: ItemDefinitions, maxSlots: number, saved: { Slot }?)
+function Inventory.new(itemDefinitions: ItemDefinitions, maxSlots: number, saved: { Slot }?): InventoryModel
 	assert(maxSlots >= 1, "maxSlots must be at least 1")
 	local self = setmetatable({
 		itemDefinitions = itemDefinitions,
@@ -39,7 +53,7 @@ function Inventory.new(itemDefinitions: ItemDefinitions, maxSlots: number, saved
 		assert(#self.slots <= maxSlots, "saved inventory exceeds maxSlots")
 	end
 
-	return self
+	return self :: InventoryModel
 end
 
 function Inventory:_stackLimit(itemId: string): number
@@ -155,7 +169,11 @@ function Inventory:ToTable(): { Slot }
 	return copy
 end
 
-function Inventory.FromTable(itemDefinitions: ItemDefinitions, maxSlots: number, saved: { Slot }?): any
+function Inventory.FromTable(
+	itemDefinitions: ItemDefinitions,
+	maxSlots: number,
+	saved: { Slot }?
+): InventoryModel
 	return Inventory.new(itemDefinitions, maxSlots, saved)
 end
 

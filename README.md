@@ -1,95 +1,141 @@
-# Roblox Luau Systems Portfolio
+# Roblox Gameplay Systems Engineer
 
-![Tests](https://github.com/SaBa-Dach/roblox-luau-portfolio/actions/workflows/tests.yml/badge.svg)
+**Independent Luau engineer · Server-authoritative gameplay · Rojo workflows**
 
-Server-authoritative gameplay systems in Luau, structured for Rojo and covered by unit tests that run outside Roblox Studio with Lune.
+I build maintainable Roblox gameplay systems with clear ownership boundaries, typed APIs, and security checks enforced on the server.
 
-- Portfolio and case studies: https://inbodev.com/
-- Contact: maqsianelimd@gmail.com
+**Availability:** [Open to commissions / limited / unavailable — update before publishing]  
+**Timezone:** Asia/Tbilisi (UTC+4)  
+**Email:** [maqsianelimd@gmail.com](mailto:maqsianelimd@gmail.com) · **Portfolio:** [inbodev.com](https://inbodev.com/)  
+**Discord:** [add public handle] · **Roblox:** [add profile link]
 
-## What is in this repository
+![CI test status](https://github.com/SaBa-Dach/roblox-luau-portfolio/actions/workflows/tests.yml/badge.svg)
 
-- **Server-authoritative melee combat.** The client sends attack intent with no arguments. The server rate limits the request, selects the closest valid target, checks range, vertical offset, facing angle and line of sight with a raycast, advances the combo chain, applies damage and sends feedback events. Combo timing is isolated in a pure `ComboTracker` module and unit tested.
-- **Round and map voting lifecycle.** `RoundService` owns every phase through an explicit state machine (`Waiting -> Voting -> Playing -> Ending -> Voting`, or back to `Waiting` when the server drops below the minimum player count). Players get one changeable vote, the tally is deterministic, tie breaks accept an injected random source, and a single short tick loop replaces long waits so no stale timer can fire in the wrong phase. Voting logic is pure and unit tested.
-- **Slot inventory and profile lifecycle.** `Inventory` is a pure slot model with stack limits, atomic removal, explicit overflow reporting and deep copy snapshots, covered by tests. `ProfileManager` wraps the ProfileService session lifecycle: load retries before kicking, session locking, template reconciliation, release on leave and takeover handling.
-- **Small reusable primitives.** `Signal` provides ordered listeners, `Once`, and safe disconnection during a fire. `StateMachine` supports declared transitions and fails closed on anything undeclared. Both are unit tested.
+## Demos
 
-## Repository layout
+- **Playable place:** [publish Roblox experience URL]
+- **Combat system:** [add short gameplay video or GIF]
+- **Round voting and lifecycle:** [add short gameplay video or GIF]
+- **Repository:** [source, architecture notes, and test suite](https://github.com/SaBa-Dach/roblox-luau-portfolio)
 
+The repository is a focused systems sample. It does not include a finished map, production UI, sound, or published place yet; add a playable demo and media before sending this page to clients.
+
+## Core competencies
+
+- **Luau:** strict mode, exported API types, small modules, testable pure logic.
+- **Gameplay architecture:** OOP service boundaries, finite-state machines, round and vote lifecycles. ECS/data-oriented work: [link a shipped or playable example].
+- **Networking and security:** intent-only client requests, server-owned targeting and damage, input validation, per-player cooldowns, and lifecycle cleanup, following [Roblox's client-server security guidance](https://create.roblox.com/docs/scripting/security/client-server-boundary).
+- **Player data:** [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) session locking, schema reconciliation, and atomic inventory operations.
+- **UI and product systems:** Roblox UI / Rodux: [link an implementation or demo].
+- **Backend and community tooling:** Discord bots / service integrations: [link an implementation or demo].
+- **Tooling:** Rojo project mapping, Lune unit tests, and GitHub Actions.
+
+The linked source directly demonstrates the first four areas. The bracketed links are evidence slots for work not included in this repository; replace them with real examples or remove those claims before publishing.
+
+## Featured systems
+
+### Server-authoritative melee combat
+
+**Problem:** A client must not choose its target, damage, or combo result.  
+**Design:** The client sends an empty attack intent. The server enforces a per-player cooldown, selects a target from live players, checks character health, range, vertical offset, facing, team rules, and line of sight, then applies damage and sends presentation feedback.
+
+```mermaid
+flowchart LR
+    Input[Client input] -->|empty intent| Remote[AttackRequest]
+    Remote --> Limit[Server cooldown]
+    Limit --> Validate[Target and character validation]
+    Validate --> Combo[Combo state]
+    Combo --> Damage[Server applies damage]
+    Damage --> Feedback[CombatFeedback]
 ```
+
+The server ignores caller-supplied arguments. Early cooldown violations are dropped without a reply, so request spam cannot cause one rejection packet per request. Per accepted player, the configured 0.18 second cooldown caps processing at about **5.6 requests per second** before target checks.
+
+### Round and map-vote lifecycle
+
+**Problem:** Long timers and stale callbacks can move a round into the wrong phase after player counts change.  
+**Design:** A declared state machine owns `Waiting → Voting → Playing → Ending`. A single short server tick checks player count and phase deadlines; votes are changeable, unknown map IDs fail closed, and ties use an injectable random source.
+
+### Profile and inventory lifecycle
+
+**Problem:** Concurrent servers must not mutate the same player profile, and failed inventory operations must not leave partial state.  
+**Design:** The injected ProfileStore owns session locking, autosave, and `UpdateAsync` persistence. The adapter cancels loads when a player leaves, reconciles the profile, ends sessions on cleanup, and kicks when a session is lost. The pure inventory model performs all-or-nothing removals and returns explicit add overflow.
+
+## Performance and operational evidence
+
+| Area | Evidence in source | Measured footprint |
+| --- | --- | --- |
+| Combat ingress | One no-payload request remote; 0.18 s per-player cooldown (~5.6 accepted requests/s maximum) | Network bytes and server time: **not benchmarked** |
+| Target search | Linear scan of current players; nearest valid target wins | CPU at target server size: **not benchmarked** |
+| Per-player combat state | One request timestamp and one combo record; cleared on `PlayerRemoving` | Heap MB: **not benchmarked** |
+| Round updates | One 0.25 s tick loop per service instance | Heartbeat cost: **not benchmarked** |
+| Data persistence | ProfileStore session autosave and end-session save | DataStore budget under live traffic: **not benchmarked** |
+
+These are code-level bounds, not a device benchmark. Before quoting memory, network, or latency numbers, profile a published test place with a stated player count, device, and capture method, then replace the unmeasured entries here.
+
+## Commission terms
+
+| Tier | Scope | Starting rate | Delivery target |
+| --- | --- | --- | --- |
+| **Audit** | Written architecture/security review and prioritized fixes | [USD rate] | [business days] |
+| **Feature** | One bounded gameplay or data system with handoff notes | [USD rate] | [business days] |
+| **Production system** | Scoped implementation, integration support, and agreed review window | [USD rate] | [agreed schedule] |
+
+- **Payment:** USD by [invoice method]. Robux only by an agreed Roblox-compliant group or experience payout; DevEx conversion is handled by eligible creators and is not a direct client payment method.
+- **Milestones:** written scope, acceptance criteria, and delivery dates agreed before work starts. Larger work is split into reviewable milestones.
+- **Turnaround:** dates are confirmed after scope and access are agreed. No automatic turnaround guarantee is offered until these fields are set and capacity is checked.
+- **Revisions and support:** [number] review rounds and [support period] are included; additions outside the accepted scope are quoted separately.
+- **Ownership:** source and asset handoff terms are documented in the proposal and take effect after final payment.
+
+Replace the bracketed rates and service terms with your actual offer before publishing; they are intentionally not invented here.
+
+## Testimonials
+
+> “[Insert an approved client or teammate quote describing a delivered result.]”  
+> — [Name, role, project link]
+
+> “[Insert a second approved vouch, or remove this block.]”  
+> — [Name, role, project link]
+
+No testimonials are currently represented as real endorsements.
+
+## Repository map
+
+```text
 src/
-  shared/
-    Signal.luau            ordered event primitive
-    StateMachine.luau      declared-transition finite state machine
+  client/                 input intent and presentation feedback
   server/
-    init.server.luau       creates remotes, starts round and combat services
-    Combat/
-      CombatConfig.luau    range, angle, timing and combo tuning
-      ComboTracker.luau    pure combo chain state
-      HitValidator.luau    server-side target selection and validation
-      CombatService.luau   request handling, damage, feedback
-    Rounds/
-      RoundConfig.luau     player minimums, phase durations, maps
-      MapVoteService.luau  pure voting and tally logic
-      RoundService.luau    phase lifecycle and tick loop
-    Economy/
-      Inventory.luau       pure slot inventory
-      ProfileManager.luau  ProfileService session wrapper
-  client/
-    init.client.luau       client entry point
-    CombatController.luau  sends attack intent only
-tests/
-  harness.luau             assertion and runner module
-  run.luau                 Lune test entry point
-  SignalSpec.luau
-  StateMachineSpec.luau
-  ComboTrackerSpec.luau
-  MapVoteServiceSpec.luau
-  InventorySpec.luau
-docs/architecture.md       request flows, round lifecycle, trust boundaries
-default.project.json       Rojo project mapping
+    Combat/               request handling, hit validation, combo rules
+    Economy/              atomic inventory and ProfileStore lifecycle
+    Rounds/               voting, configuration, phase lifecycle
+  shared/                 Maid cleanup, signals, finite-state machine
+tests/                    pure Luau unit tests for deterministic logic
+docs/architecture.md      trust boundaries and system flows
+default.project.json      Rojo DataModel mapping
 ```
 
-## Design rules
-
-- **The server decides outcomes.** The client sends intent only. `CombatController` calls `AttackRequest:FireServer()` with no target, damage or result values.
-- **Invalid state transitions fail closed.** The round machine only moves along declared edges; an illegal transition leaves state untouched and returns `false`.
-- **Pure logic stays separate from Roblox APIs.** Decision modules have no Roblox globals, so their rules are tested with Lune and can run on either side of the network.
-- **No third party packages inside `src/`.** `ProfileManager` receives its ProfileStore and template from the caller.
-
-## Running the tests
-
-Install Lune 0.11.x, then run from the repository root:
-
-```
-lune run tests/run.luau
-```
-
-The runner prints every test and exits non zero when any test fails. GitHub Actions runs the same command on every push and pull request (`.github/workflows/tests.yml`). The suite covers `Signal`, `StateMachine`, `ComboTracker`, `MapVoteService` and `Inventory`.
-
-## Running in Roblox Studio
+## Run and inspect
 
 With Rojo 7 installed:
 
-```
+```sh
 rojo serve default.project.json
 ```
 
-or build a place file:
+Or build a place file:
 
-```
+```sh
 rojo build default.project.json -o place.rbxl
 ```
 
-The server bootstrap creates `ReplicatedStorage.Remotes.AttackRequest` and `CombatFeedback`, starts `RoundService` and loads `CombatService`. Rounds begin once at least two players are in the server (`RoundConfig.MinPlayers`), so use two or more test players in Studio. Combat expects characters with `Humanoid` and `HumanoidRootPart` parts, and line of sight is checked with a raycast between chest points.
+Pure module tests run with Lune 0.11.x:
 
-## Scope and limitations
+```sh
+lune run tests/run.luau
+```
 
-- `CombatService`, `HitValidator`, `RoundService`, `ProfileManager` and `CombatController` call Roblox services and are exercised in Studio. Their decision logic (`ComboTracker`, `MapVoteService`, `StateMachine`, `Signal`, `Inventory`) is covered by the Lune suite.
-- `CombatService` applies damage directly and sends approved knockback data in feedback, but does not apply ragdoll or physics impulses itself. Hook those into `CombatFeedback` on the client or extend the service.
-- `ProfileManager` expects a ProfileService module provided by the place and a store passed in by the caller. See the usage comment at the bottom of the module.
-- This repository is a systems code sample. It contains no maps, models, sounds or UI assets.
+`ProfileManager` expects a ProfileStore module installed by the consuming experience and injected as `Store`. The example place bootstrap starts rounds and combat only; data services are composed by the host game so its template, store name, and migration policy stay explicit.
 
-## License
+## Contact
 
-MIT. See [LICENSE](LICENSE).
+For a scoped system build or code audit, email [maqsianelimd@gmail.com](mailto:maqsianelimd@gmail.com) with the experience link, player count target, required deliverables, and deadline.

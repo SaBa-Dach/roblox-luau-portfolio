@@ -1,4 +1,6 @@
 --!strict
+--- @module MapVoteService
+--- Isolates vote policy so validation and tie behavior stay deterministic.
 -- Pure Luau map voting. One changeable vote per player, a deterministic
 -- tally, and a tie break that accepts an injectable random source so the
 -- result is testable.
@@ -8,13 +10,26 @@ export type TallyRow = {
 	votes: number,
 }
 
+export type VoterKey = Player | string | number | { [string]: unknown }
+export type MapVoteService = {
+	maps: { string },
+	votes: { [VoterKey]: string },
+	GetMaps: (self: MapVoteService) -> { string },
+	CastVote: (self: MapVoteService, voter: VoterKey, mapId: string) -> boolean,
+	ClearVote: (self: MapVoteService, voter: VoterKey) -> (),
+	GetVote: (self: MapVoteService, voter: VoterKey) -> string?,
+	Reset: (self: MapVoteService) -> (),
+	Tally: (self: MapVoteService) -> { TallyRow },
+	Winner: (self: MapVoteService, random: (() -> number)?) -> string?,
+}
+
 local MapVoteService = {}
 MapVoteService.__index = MapVoteService
 
-function MapVoteService.new(mapIds: { string })
+function MapVoteService.new(mapIds: { string }): MapVoteService
 	local self = setmetatable({
 		maps = {} :: { string },
-		votes = {} :: { [any]: string },
+		votes = {} :: { [VoterKey]: string },
 	}, MapVoteService)
 
 	for _, mapId in mapIds do
@@ -24,14 +39,14 @@ function MapVoteService.new(mapIds: { string })
 		end
 	end
 	assert(#self.maps > 0, "at least one map is required")
-	return self
+	return self :: MapVoteService
 end
 
 function MapVoteService:GetMaps(): { string }
 	return table.clone(self.maps)
 end
 
-function MapVoteService:CastVote(player: any, mapId: string): boolean
+function MapVoteService:CastVote(player: VoterKey, mapId: string): boolean
 	if type(mapId) ~= "string" or table.find(self.maps, mapId) == nil then
 		return false
 	end
@@ -39,11 +54,11 @@ function MapVoteService:CastVote(player: any, mapId: string): boolean
 	return true
 end
 
-function MapVoteService:ClearVote(player: any)
+function MapVoteService:ClearVote(player: VoterKey)
 	self.votes[player] = nil
 end
 
-function MapVoteService:GetVote(player: any): string?
+function MapVoteService:GetVote(player: VoterKey): string?
 	return self.votes[player]
 end
 

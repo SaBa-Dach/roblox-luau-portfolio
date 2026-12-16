@@ -1,11 +1,20 @@
 --!strict
+--- @module HitValidator
+--- Reads current server character state because client positions and targets are untrusted.
 -- Server-side hit validation. Every check runs on the server against live
 -- character state. The client never supplies a target or a hit result.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
+local CombatConfig = require(script.Parent.CombatConfig)
+type Config = typeof(CombatConfig)
 
-local HitValidator = {}
+export type HitValidatorAPI = {
+	Validate: (attacker: Player, target: Player, config: Config) -> (boolean, string?),
+	SelectTarget: (attacker: Player, config: Config) -> Player?,
+}
+
+local HitValidator: HitValidatorAPI = {}
 
 local function getAliveCharacter(player: Player): (BasePart?, Humanoid?)
 	local character = player.Character
@@ -25,7 +34,7 @@ end
 
 -- Returns (ok, reason). Reason is a short machine-readable string used only
 -- for server logs and feedback events, never for control flow on the client.
-function HitValidator.Validate(attacker: Player, target: Player, config: any): (boolean, string?)
+function HitValidator.Validate(attacker: Player, target: Player, config: Config): (boolean, string?)
 	if attacker == target then
 		return false, "self_target"
 	end
@@ -97,7 +106,7 @@ end
 
 -- Picks the closest valid target in front of the attacker. Because the server
 -- chooses the target, a client cannot request damage on an arbitrary player.
-function HitValidator.SelectTarget(attacker: Player, config: any): Player?
+function HitValidator.SelectTarget(attacker: Player, config: Config): Player?
 	local attackerRoot = getAliveCharacter(attacker)
 	if attackerRoot == nil then
 		return nil
