@@ -14,13 +14,13 @@ I’m inbo, a Roblox developer with four years of experience. I build round-base
 
 ## Project demos
 
-- [Hole Game](https://inbodev.com/hole-game.html) — round flow, R6 combat, and persistent scoring.
-- [Tactical Weapon Framework](https://inbodev.com/tactical-weapons.html) — modular weapon and combat systems.
-- [4R Studios Community Bot](https://inbodev.com/4r-community-bot.html) — account verification, moderation, support tickets, and deployment.
-- [UI Systems](https://inbodev.com/ui-systems.html) — interface design and implementation.
+- [Hole Game — watch full demo and read case study](https://inbodev.com/hole-game.html) — round flow, R6 combat, and persistent scoring.
+- [Tactical Weapon Framework — watch demo and read case study](https://inbodev.com/tactical-weapons.html) — modular weapon and combat systems.
+- [4R Studios Community Bot — read case study](https://inbodev.com/4r-community-bot.html) — account verification, moderation, support tickets, and deployment.
+- [UI Systems — watch demo and read case study](https://inbodev.com/ui-systems.html) — interface design and implementation.
 - [This repository](https://github.com/SaBa-Dach/roblox-luau-portfolio) — runnable Rojo source, architecture notes, and pure-logic tests.
 
-The linked case studies are the project evidence. This repository demonstrates the systems described below; it does not claim a public playable place or publish client testimonials.
+Recorded project footage is embedded in the linked case studies. This repository demonstrates the systems described below; it does not claim a public playable place or publish client testimonials.
 
 ## Testimonials
 
